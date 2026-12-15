@@ -309,7 +309,15 @@
       loader: async (q) => {
         if (!models.length) models = (await app.schemaApi.listModels()).map((m) => ({ value: m.model, label: m.name, hint: m.model }));
         const nq = NS.text.norm(q);
-        return models.filter((m) => !nq || NS.text.norm(`${m.label} ${m.hint}`).includes(nq)).slice(0, 100);
+        const raw = String(q || "").trim().toLowerCase();
+        // exact technical name or label first, then names starting with the text, then the rest
+        const rank = (m) => (m.value === raw || NS.text.norm(m.label) === nq ? 0 : m.value.startsWith(raw) || NS.text.norm(m.label).startsWith(nq) ? 1 : 2);
+        return models
+          .filter((m) => !nq || NS.text.norm(`${m.label} ${m.hint}`).includes(nq))
+          .map((m) => ({ m, r: rank(m) }))
+          .sort((a, b) => a.r - b.r)
+          .map((x) => x.m)
+          .slice(0, 100);
       },
     });
     c.querySelector("input").value = value || "";

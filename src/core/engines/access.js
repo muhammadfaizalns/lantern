@@ -1,6 +1,8 @@
 /* Access Inspector: why can (or can't) a user read/write/create/delete a record?
  *
  * Reproduces Odoo's checks for any user, from an administrator's session:
+ *  Odoo 20 merged both into ir.access (permissions with a group, restrictions without); the same
+ *  explanation is built from it, see isV20() below.
  *  1. Model access (ir.model.access): granted when any active line for the model, with no
  *     group or with one of the user's groups (implied groups included), has the permission.
  *  2. Record rules (ir.rule) for the operation: every global rule must match (AND), and when
@@ -40,7 +42,7 @@
     else if (/\b(create)\b/i.test(s)) out.operation = "create";
     else if (/\b(delete|unlink)\b/i.test(s)) out.operation = "unlink";
     else if (/\b(read|access|see)\b/i.test(s)) out.operation = "read";
-    const blame = /Blame the following rules:\s*([\s\S]*?)(?:\n\s*\n|If you really|Note:|$)/i.exec(s);
+    const blame = /Blame the following (?:rules|accesses):\s*([\s\S]*?)(?:\n\s*\n|If you really|Note:|$)/i.exec(s);
     if (blame) out.rules = blame[1].split("\n").map((l) => l.replace(/^[\s\-•*]+/, "").trim()).filter(Boolean);
     return out;
   }
@@ -136,9 +138,31 @@
     };
   }
 
+  /** Odoo 20 operation letters in ir.access.operation ("crud" subsets). */
+  const LETTER = { create: "c", read: "r", write: "u", unlink: "d" };
+
   function createInspector(client) {
     let groupFields = null;
     const groupNames = new Map();
+    let v20 = null;
+    const accessCache = new Map();
+
+    /**
+     * Odoo 20 replaced ir.model.access and ir.rule with ir.access: a row with a group is a
+     * permission (the user's permissions are OR-ed; no domain means every record), a row without
+     * a group is a restriction (all are AND-ed).
+     */
+    async function isV20() {
+      if (v20 === null) v20 = client.version >= 20 || !!(await client.fieldsGet("ir.access").then((f) => f.operation).catch(() => false));
+      return v20;
+    }
+
+    async function accessRows(model) {
+      if (!accessCache.has(model)) {
+        accessCache.set(model, client.searchRead("ir.access", [["model_id.model", "=", model], ["active", "=", true]], ["name", "group_id", "operation", "domain"], { order: "id" }));
+      }
+      return accessCache.get(model);
+    }
 
     async function gf() {
       if (!groupFields) groupFields = await client.userGroupFields();
@@ -196,6 +220,17 @@
 
     /** ACL lines for the model with, for each, whether it applies to the user. */
     async function acl(model, user, operation) {
+      if (await isV20()) {
+        const gids = new Set(user.groupIds);
+        const lines = (await accessRows(model))
+          .filter((r) => r.group_id)
+          .map((r) => {
+            const op = r.operation || "";
+            return { id: r.id, name: r.name, group: r.group_id[1], groupId: r.group_id[0], applies: gids.has(r.group_id[0]), domain: r.domain || "", perms: { read: op.includes("r"), write: op.includes("u"), create: op.includes("c"), unlink: op.includes("d") } };
+          });
+        const granting = lines.filter((l) => l.applies && l.perms[operation]);
+        return { lines, granted: granting.length > 0, granting, v20: true };
+      }
       const rows = await client.searchRead("ir.model.access", [["model_id.model", "=", model], ["active", "=", true]], ["name", "group_id", "perm_read", "perm_write", "perm_create", "perm_unlink"]);
       const gids = new Set(user.groupIds);
       const lines = rows.map((r) => {
@@ -208,13 +243,17 @@
     }
 
     /** Record rules for model+operation, evaluated for the user. */
-    async function rules(model, user, operation, { companyIds, companyId }) {
-      const rows = await client.searchRead(
-        "ir.rule",
-        [["model_id.model", "=", model], ["active", "=", true], [`perm_${operation}`, "=", true]],
-        ["name", "groups", "domain_force", "perm_read", "perm_write", "perm_create", "perm_unlink"],
-        { context: { active_test: false } },
-      );
+    async function rules(model, user, operation, { companyIds, companyId }, depth = 0) {
+      const rows = (await isV20())
+        ? (await accessRows(model))
+            .filter((r) => (r.operation || "").includes(LETTER[operation]))
+            .map((r) => ({ id: r.id, name: r.name, groups: r.group_id ? [r.group_id[0]] : [], domain_force: r.domain || "" }))
+        : await client.searchRead(
+            "ir.rule",
+            [["model_id.model", "=", model], ["active", "=", true], [`perm_${operation}`, "=", true]],
+            ["name", "groups", "domain_force", "perm_read", "perm_write", "perm_create", "perm_unlink"],
+            { context: { active_test: false } },
+          );
       const gids = new Set(user.groupIds);
       const allPaths = [];
       for (const r of rows) {
@@ -228,12 +267,21 @@
       const env = ruleEnv(userProxy, companyIds, companyId);
       const groupIds = [...new Set(rows.flatMap((r) => r.groups))];
       const gnames = groupIds.length ? await names(groupIds) : {};
-      return rows.map((r) => {
+      const out = [];
+      for (const r of rows) {
         const isGlobal = !r.groups.length;
         const matchingGroups = r.groups.filter((g) => gids.has(g));
         const applies = isGlobal || matchingGroups.length > 0;
         const ev = applies ? evalRule(r.domain_force, env) : { domain: null };
-        return {
+        if (ev.domain) {
+          try {
+            ev.domain = await expandAccess(model, ev.domain, user, operation, { companyIds, companyId }, depth);
+          } catch (e) {
+            ev.error = e.message;
+            ev.domain = null;
+          }
+        }
+        out.push({
           id: r.id,
           name: r.name || `Rule #${r.id}`,
           global: isGlobal,
@@ -242,8 +290,40 @@
           source: r.domain_force || "[]",
           domain: ev.domain,
           error: ev.error || null,
-        };
-      });
+        });
+      }
+      return out;
+    }
+
+    /**
+     * Odoo 20 domains can say ("order_id", "access", "read"): the linked record must be readable by
+     * the user. The server would judge that as whoever runs the check (the administrator here), so
+     * replace it with the inspected user's own domain on the linked model, as Odoo does internally.
+     */
+    async function expandAccess(model, domain, user, operation, companies, depth) {
+      if (!domain.some((t) => Array.isArray(t) && t[1] === "access")) return domain;
+      const fields = await client.fieldsGet(model);
+      const out = [];
+      for (const t of domain) {
+        if (!Array.isArray(t) || t[1] !== "access") {
+          out.push(t);
+          continue;
+        }
+        const relation = fields[t[0]] && fields[t[0]].relation;
+        if (!relation || depth >= 3) {
+          out.push([t[0], "!=", false]);
+          continue;
+        }
+        out.push([t[0], "any", await userDomain(relation, t[2] || operation, user, companies, depth + 1)]);
+      }
+      return out;
+    }
+
+    /** The domain of records of `model` the user may `operation` (Odoo 20 semantics). */
+    async function userDomain(model, operation, user, companies, depth) {
+      const rs = await rules(model, user, operation, companies, depth);
+      if (!rs.some((r) => r.applies && !r.global)) return [["id", "=", false]];
+      return combine(rs);
     }
 
     /** Does `domain` match record `id`? Evaluated by the server, as an administrator. */
@@ -255,6 +335,7 @@
     function combine(ruleRows) {
       const globals = ruleRows.filter((r) => r.applies && r.global && r.domain);
       const groups = ruleRows.filter((r) => r.applies && !r.global && r.domain);
+      if (groups.some((r) => !r.domain.length)) return D().and(...globals.map((r) => r.domain));
       const parts = globals.map((r) => r.domain);
       if (groups.length) parts.push(D().or(...groups.map((r) => (r.domain.length ? r.domain : [[1, "=", 1]]))));
       return D().and(...parts);
@@ -276,7 +357,7 @@
       const defaultCompany = Array.isArray(user.company_id) ? user.company_id[0] : user.company_id;
       const companyIds = companies === "all" ? userCompanyIds : [defaultCompany].filter(Boolean);
       const ctx = adminContext();
-      const verdict = { user, model: info, operation, recordId, companyIds, steps: [] };
+      const verdict = { user, model: info, operation, recordId, companyIds, steps: [], v20: await isV20() };
 
       if (!user.active) verdict.steps.push({ kind: "warn", text: `${user.name} is archived and can't log in.` });
 
@@ -344,38 +425,41 @@
 
     function summarize(v) {
       const who = v.user.name;
+      const W = v.v20
+        ? { line: "permission", lines: "access rules", global: "Restriction", groupRules: "permissions", none: "No restriction limits", allow: "Access rules allow it.", need: "an access rule with this group" }
+        : { line: "access line", lines: "record rules", global: "Global rule", groupRules: "group rules", none: "No record rule limits", allow: "Record rules allow it.", need: "an access line" };
       const op = OP_LABEL[v.operation];
       const lines = [];
       if (!v.aclGranted) {
-        lines.push({ kind: "deny", text: `${who} has no access right to ${op} ${v.model.name} records: no access line grants "${op}" to any of their groups.` });
+        lines.push({ kind: "deny", text: `${who} has no access right to ${op} ${v.model.name} records: no ${W.line} grants "${op}" to any of their groups.` });
         const anyGroup = v.acl.lines.filter((l) => l.perms[v.operation] && !l.applies).map((l) => l.group);
         if (anyGroup.length) lines.push({ kind: "fix", text: `Adding them to one of these groups would grant it: ${[...new Set(anyGroup)].join(", ")}.` });
-        else lines.push({ kind: "fix", text: `No group grants it; an access line for ${v.model.model} is needed.` });
+        else lines.push({ kind: "fix", text: `No group grants it; ${W.need} for ${v.model.model} is needed.` });
       } else {
-        lines.push({ kind: "ok", text: `Access right granted by ${v.acl.granting.map((l) => `"${l.name}" (${l.group})`).join(", ")}.` });
+        lines.push({ kind: "ok", text: `${v.v20 ? "Permission" : "Access right"} granted by ${v.acl.granting.map((l) => `"${l.name}" (${l.group})`).join(", ")}.` });
       }
       if (v.recordId != null && v.adminSees === false) {
-        lines.push({ kind: "warn", text: `You can't see record #${v.recordId} yourself (deleted, or hidden by your own rules), so record rules weren't checked against it.` });
+        lines.push({ kind: "warn", text: `You can't see record #${v.recordId} yourself (deleted, or hidden by your own rules), so ${W.lines} weren't checked against it.` });
       }
       for (const rs of v.ruleSets) {
         const prefix = rs.field ? `${rs.name} (through ${rs.field}): ` : "";
         if (!rs.rules.some((r) => r.applies)) {
-          lines.push({ kind: "ok", text: `${prefix}No record rule limits ${op} on ${rs.name} for ${who}.` });
+          lines.push({ kind: "ok", text: `${prefix}${W.none} ${op} on ${rs.name} for ${who}.` });
           continue;
         }
         if (v.recordChecked && rs.ok === false) {
           const failedGlobal = rs.globals.filter((r) => r.matches === false);
-          for (const r of failedGlobal) lines.push({ kind: "deny", text: `${prefix}Global rule "${r.name}" excludes this record.`, rule: r });
+          for (const r of failedGlobal) lines.push({ kind: "deny", text: `${prefix}${W.global} "${r.name}" excludes this record.`, rule: r });
           if (rs.groupRules.length && !rs.groupRules.some((r) => r.matches)) {
-            lines.push({ kind: "deny", text: `${prefix}None of the group rules that apply to ${who} matches this record: ${rs.groupRules.map((r) => `"${r.name}"`).join(", ")}.` });
+            lines.push({ kind: "deny", text: `${prefix}None of the ${W.groupRules} that apply to ${who} matches this record: ${rs.groupRules.map((r) => `"${r.name}"`).join(", ")}.` });
           }
-          const unmatchedGroupRules = rs.rules.filter((r) => !r.applies && !r.global);
-          if (unmatchedGroupRules.length) lines.push({ kind: "fix", text: `Rules ${who} isn't subject to (other groups): ${unmatchedGroupRules.slice(0, 6).map((r) => `"${r.name}"`).join(", ")}${unmatchedGroupRules.length > 6 ? "…" : ""}.` });
+          const unmatchedGroupRules = [...new Map(rs.rules.filter((r) => !r.applies && !r.global).map((r) => [r.name, r])).values()];
+          if (unmatchedGroupRules.length) lines.push({ kind: "fix", text: `${v.v20 ? "Permissions" : "Rules"} ${who} doesn't have (other groups): ${unmatchedGroupRules.slice(0, 6).map((r) => `"${r.name}"`).join(", ")}${unmatchedGroupRules.length > 6 ? "…" : ""}.` });
         } else if (v.recordChecked && rs.ok) {
-          lines.push({ kind: "ok", text: `${prefix}Record rules allow it.` });
+          lines.push({ kind: "ok", text: `${prefix}${W.allow}` });
         }
         if (rs.accessible !== null) lines.push({ kind: "info", text: `${prefix}${who} can ${op} ${rs.accessible.toLocaleString()} of ${rs.total.toLocaleString()} ${rs.name} records${v.companyIds.length ? ` with ${v.companyIds.length === 1 ? "their default company" : `${v.companyIds.length} companies`} active` : ""}.` });
-        for (const r of rs.rules.filter((x) => x.error)) lines.push({ kind: "warn", text: `Rule "${r.name}" couldn't be evaluated here: ${r.error}` });
+        for (const r of rs.rules.filter((x) => x.error)) lines.push({ kind: "warn", text: `${v.v20 ? "Access rule" : "Rule"} "${r.name}" couldn't be evaluated here: ${r.error}` });
       }
       if (!v.user.active) lines.unshift({ kind: "deny", text: `${who} is archived.` });
       return lines;
@@ -421,7 +505,9 @@
 
     /** Users who can perform `operation` on `model` according to the access rights. */
     async function whoCan(model, operation, { limit = 200 } = {}) {
-      const rows = await client.searchRead("ir.model.access", [["model_id.model", "=", model], ["active", "=", true], [`perm_${operation}`, "=", true]], ["group_id"]);
+      const rows = (await isV20())
+        ? (await accessRows(model)).filter((r) => r.group_id && (r.operation || "").includes(LETTER[operation]))
+        : await client.searchRead("ir.model.access", [["model_id.model", "=", model], ["active", "=", true], [`perm_${operation}`, "=", true]], ["group_id"]);
       const g = await gf();
       const everyone = rows.some((r) => !r.group_id);
       const groupIds = [...new Set(rows.filter((r) => r.group_id).map((r) => r.group_id[0]))];
@@ -442,7 +528,7 @@
       return { a, b, onlyA: onlyA.map((id) => ({ id, name: n[id] })).sort((x, y) => x.name.localeCompare(y.name)), onlyB: onlyB.map((id) => ({ id, name: n[id] })).sort((x, y) => x.name.localeCompare(y.name)), shared: a.groupIds.filter((g) => sb.has(g)).length };
     }
 
-    return { explain, menus, whoCan, compareUsers, loadUser, acl, rules, groupNames: names };
+    return { explain, menus, whoCan, compareUsers, loadUser, acl, rules, isV20, groupNames: names };
   }
 
   NS.access = { OPS, OP_LABEL, parseError, createInspector, evalRule, ruleEnv, buildRecordProxy, plain };

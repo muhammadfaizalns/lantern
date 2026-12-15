@@ -170,7 +170,7 @@
       return p;
     }
 
-    /** Grouped counts/aggregates across Odoo 16-19+ (formatted_read_group on 19+). */
+    /** Grouped counts/aggregates across Odoo versions (formatted_read_group from 19 on). */
     async function readGroup(model, domain, groupby, { aggregates = ["__count"], limit = 0, orderby = "", context = {}, signal = null } = {}) {
       const gb = Array.isArray(groupby) ? groupby : [groupby];
       if (client.version >= 19) {
@@ -178,7 +178,8 @@
           const rows = await call(model, "formatted_read_group", [], { domain, groupby: gb, aggregates, limit: limit || undefined, order: orderby || undefined }, { context, signal });
           return rows.map((r) => ({ ...r, __count: r.__count }));
         } catch (e) {
-          if (!/formatted_read_group|has no attribute|not found/i.test(e.message)) throw e;
+          // Odoo 20 changed read_group itself, so there is nothing older to fall back to there
+          if (client.version >= 20 || !/formatted_read_group|has no attribute|not found/i.test(e.message)) throw e;
         }
       }
       const fields = aggregates.filter((a) => a !== "__count");

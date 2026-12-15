@@ -11,13 +11,23 @@
   const EXAMPLES = [
     "res.users.browse(uid).read(['name', 'login', 'company_id'])",
     "res.partner.search_read([('is_company', '=', True)], ['name', 'email', 'country_id'], limit=10)",
-    "env['sale.order'].read_group([('state', '=', 'sale')], ['amount_total:sum'], ['partner_id'], lazy=False)",
+    "GROUPED",
     "res.partner.search_count([('customer_rank', '>', 0)])",
     "res.partner.fields_get(['name', 'email'], attributes=['string', 'type', 'required'])",
     "res.partner.browse(_).read(['display_name'])",
     "res.partner.with_context(lang='fr_FR').browse([1]).read(['name'])",
-    "ir.config_parameter.get_param('web.base.url')",
+    "PARAM",
   ];
+
+  // Grouped totals: formatted_read_group from Odoo 19 on (Odoo 20 changed what read_group returns).
+  function examplesFor(version) {
+    const grouped = version >= 19
+      ? "env['sale.order'].formatted_read_group([('state', '=', 'sale')], ['partner_id'], ['amount_total:sum'])"
+      : "env['sale.order'].read_group([('state', '=', 'sale')], ['amount_total:sum'], ['partner_id'], lazy=False)";
+    // Odoo 20 replaced get_param/set_param with typed getters and setters
+    const param = version >= 20 ? "ir.config_parameter.get_str('web.base.url')" : "ir.config_parameter.get_param('web.base.url')";
+    return EXAMPLES.map((e) => (e === "GROUPED" ? grouped : e === "PARAM" ? param : e));
+  }
 
   class ConsoleError extends Error {}
 
@@ -102,13 +112,13 @@
   }
 
   async function render(el, app) {
-    const S = { text: (await app.store.get("console.draft", "")) || EXAMPLES[0], view: "table", last: [], history: (await app.store.get("console.history", [])) || [], hIndex: -1, models: null };
+    const S = { text: (await app.store.get("console.draft", "")) || examplesFor(app.client.version)[0], view: "table", last: [], history: (await app.store.get("console.history", [])) || [], hIndex: -1, models: null };
     const editor = NS.ui.textarea(S.text, (v) => ((S.text = v), app.store.set("console.draft", v)), { rows: 4, spellcheck: "false", "aria-label": "Python expression", style: { minHeight: "88px" } });
     const hint = h("div", { class: "muted small" });
     const suggest = h("div", { class: "row", style: { gap: "4px", minHeight: "0" } });
     const out = h("div");
     let histEl;
-    const examples = NS.ui.select([["", "Examples…"], ...EXAMPLES.map((e) => [e, e.length > 60 ? e.slice(0, 57) + "…" : e])], "", (v) => v && ((editor.value = v), (S.text = v), editor.focus()), { style: { width: "auto", maxWidth: "190px" } });
+    const examples = NS.ui.select([["", "Examples…"], ...examplesFor(app.client.version).map((e) => [e, e.length > 60 ? e.slice(0, 57) + "…" : e])], "", (v) => v && ((editor.value = v), (S.text = v), editor.focus()), { style: { width: "auto", maxWidth: "190px" } });
     el.append(
       editor,
       suggest,
@@ -149,7 +159,9 @@
     });
     editor.addEventListener("input", () => complete(false));
 
-    const METHODS = ["search_read", "search", "search_count", "read", "write", "create", "unlink", "browse", "name_search", "fields_get", "read_group", "formatted_read_group", "default_get", "copy", "with_context", "with_company", "action_archive", "action_unarchive", "check_access_rights", "has_access", "get_param", "set_param"];
+    const METHODS = ["search_read", "search", "search_count", "read", "write", "create", "unlink", "browse", "name_search", "fields_get", "read_group", "formatted_read_group", "default_get", "copy", "with_context", "with_company", "action_archive", "action_unarchive", "check_access_rights", "has_access", "get_param", "set_param", "get_str", "get_bool", "get_int", "get_float", "set_str", "set_bool", "set_int", "set_float"].filter(
+      (m) => !(app.client.version >= 20 && ["check_access_rights", "get_param", "set_param"].includes(m)) && !(app.client.version < 20 && /^[gs]et_(str|bool|int|float)$/.test(m)) && !(app.client.version < 18 && m === "has_access") && !(app.client.version < 19 && m === "formatted_read_group"),
+    );
 
     async function complete(apply) {
       clear(suggest);
@@ -196,7 +208,7 @@
         return;
       }
       // confirmation for anything that may write
-      const writes = steps.filter((s) => s.method !== "__records__" && !NS.rpc.isReadMethod(s.method) && !["get_param", "name_search", "check_access_rights", "has_access", "get_views", "default_get"].includes(s.method));
+      const writes = steps.filter((s) => s.method !== "__records__" && !NS.rpc.isReadMethod(s.method) && !["get_param", "get_str", "get_bool", "get_int", "get_float", "name_search", "check_access_rights", "has_access", "get_views", "default_get"].includes(s.method));
       if (writes.length && app.settings.confirmWrites !== false) {
         const s = writes[0];
         const n = s.ids ? s.ids.length : s.idsFrom !== null ? "the" : null;

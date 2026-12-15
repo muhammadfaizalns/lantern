@@ -106,7 +106,7 @@
     async function run(out) {
       clear(out);
       if (!state.userId) return out.append(callout("warn", "Pick a user."));
-      out.append(NS.ui.spinner("Checking access rights, record rules and menus…"));
+      out.append(NS.ui.spinner("Checking access rights and rules, and menus…"));
       try {
         const v = await insp.explain({ userId: state.userId, model: state.model, operation: state.operation, recordId: state.recordId, companies: state.companies });
         let menus = [];
@@ -141,15 +141,15 @@
       const mark = (b) => (b ? h("span", { class: "ok-text" }, "✓") : h("span", { class: "muted" }, "·"));
       out.append(
         NS.ui.details(
-          `Access rights (${v.acl.lines.length})`,
+          `${v.v20 ? "Permissions" : "Access rights"} (${v.acl.lines.length})`,
           NS.ui.table(
             [
-              { label: "Access line", render: (r) => h("span", { style: { fontWeight: r.applies ? 600 : 400 } }, r.name) },
+              { label: v.v20 ? "Permission" : "Access line", render: (r) => h("span", { style: { fontWeight: r.applies ? 600 : 400 } }, r.name) },
               { label: "Group", render: (r) => h("span", r.group, r.applies ? h("span", { class: "ok-text small" }, "  (member)") : null) },
               ...OPS.map(([k, l]) => ({ label: l[0], title: l, class: "num", render: (r) => mark(r.perms[k]) })),
             ],
             aclRows,
-            { rowClass: (r) => (r.applies && r.perms[v.operation] ? "sel" : null), empty: "No access line for this model." },
+            { rowClass: (r) => (r.applies && r.perms[v.operation] ? "sel" : null), empty: v.v20 ? "No permission for this model." : "No access line for this model." },
           ),
           !v.aclGranted,
         ),
@@ -160,9 +160,9 @@
         const rows = rs.rules.slice().sort((a, b) => Number(b.applies) - Number(a.applies));
         const tbl = NS.ui.table(
           [
-            { label: "Rule", render: (r) => h("div", h("div", { style: { fontWeight: 600 } }, r.name), h("div", { class: "muted small" }, r.global ? "Global: applies to everyone" : r.groups.map((g) => (g.member ? `✓ ${g.name}` : g.name)).join(", "))) },
-            { label: "Applies", render: (r) => (r.applies ? badge(r.global ? "global" : "group", r.global ? "info" : "brand") : h("span", { class: "muted" }, "no")) },
-            { label: "This record", render: (r) => (r.matches === true ? badge("matches", "ok") : r.matches === false ? badge("excludes", "bad") : h("span", { class: "muted" }, "—")) },
+            { label: v.v20 ? "Access rule" : "Rule", render: (r) => h("div", h("div", { style: { fontWeight: 600 } }, r.name), h("div", { class: "muted small" }, r.global ? (v.v20 ? "Restriction: applies to everyone" : "Global: applies to everyone") : r.groups.map((g) => (g.member ? `✓ ${g.name}` : g.name)).join(", "))) },
+            { label: "Applies", render: (r) => (r.applies ? badge(r.global ? (v.v20 ? "restriction" : "global") : v.v20 ? "permission" : "group", r.global ? "info" : "brand") : h("span", { class: "muted" }, "no")) },
+            { label: "This record", render: (r) => (r.matches === true ? badge("matches", "ok") : r.matches === false ? badge("excludes", "bad") : h("span", { class: "muted" }, "unknown")) },
             {
               label: "Domain for this user",
               render: (r) =>
@@ -174,10 +174,10 @@
             },
           ],
           rows,
-          { rowClass: (r) => (r.matches === false ? "bad" : null), empty: "No record rule for this operation." },
+          { rowClass: (r) => (r.matches === false ? "bad" : null), empty: v.v20 ? "No access rule for this operation." : "No record rule for this operation." },
         );
         const actions = rs.accessible !== null && v.operation !== "create" ? button(`Open the ${rs.accessible.toLocaleString()} records they can ${op}`, { small: true, icon: "external", onClick: () => app.open(rs.model, { domain: rs.combined, name: `${v.user.name}: ${op} ${rs.name}` }) }) : null;
-        out.append(NS.ui.details(`Record rules on ${rs.name}${rs.field ? ` (via ${rs.field})` : ""} (${rs.rules.length})`, h("div", { class: "stack" }, tbl, actions), rs.ok === false));
+        out.append(NS.ui.details(`${v.v20 ? "Access rules" : "Record rules"} on ${rs.name}${rs.field ? ` (via ${rs.field})` : ""} (${rs.rules.length})`, h("div", { class: "stack" }, tbl, actions), rs.ok === false));
       }
 
       // Menus
@@ -226,7 +226,7 @@
           clear(out);
           out.append(
             h("p", { style: { marginTop: "12px" } }, r.everyone ? "An access line without a group grants this to every user." : h("span", "Granted through: ", Object.values(r.groups).join(", ") || "no group")),
-            callout("info", `${r.total.toLocaleString()} user${r.total === 1 ? "" : "s"} have the access right. Record rules can still restrict which records each of them reaches: use Explain for one user.`),
+            callout("info", `${r.total.toLocaleString()} user${r.total === 1 ? "" : "s"} have the access right. Rules with a domain can still restrict which records each of them reaches: use Explain for one user.`),
             NS.ui.table(
               [
                 { label: "User", key: "name" },

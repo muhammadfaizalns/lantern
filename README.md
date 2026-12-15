@@ -1,12 +1,12 @@
 <p align="center"><img src="store/icon-512.png" width="96" alt=""></p>
 
-<h1 align="center">Lantern – Power Tools for Odoo</h1>
+<h1 align="center">Lantern: Power Tools for Odoo</h1>
 
 <p align="center">
 One browser extension for the jobs Odoo makes hard: cleaning duplicates, changing hundreds of records safely,
 working out why someone can't see a record, checking what changed between two databases, and getting data in
 and out of spreadsheets.<br>
-Works on Odoo 16 to 19, Community and Enterprise, self-hosted, Odoo.sh and Odoo Online. Nothing to install on the server.
+Works on Odoo 16 to 20, Community and Enterprise, self-hosted, Odoo.sh and Odoo Online. Nothing to install on the server.
 </p>
 
 <p align="center"><img src="docs/screenshots/home.png" width="380" alt="Lantern panel open next to the Odoo contacts list"></p>
@@ -65,7 +65,8 @@ Lantern is built around three promises:
 - **"Why can't this user see this record?"**: pick a user and a record and get a plain answer that names the
   access right and the record rule that grant or block it, the domain the rule applies for that user, and
   whether the record matches.
-- Handles global and group rules, inherited models and multi-company exactly the way Odoo combines them.
+- Handles global and group rules, inherited models and multi-company exactly the way Odoo combines them,
+  including the unified access rules of Odoo 20.
 - **Paste an access error** from a user's screen and get the same explanation.
 - **Who has access** to a model, and which menus a user can see.
 - **Compare two users** side by side: groups, rights and rules.
@@ -182,7 +183,7 @@ There are no runtime dependencies and no bundler: the source folder is the exten
 node --test tests/unit/core.test.js
 ```
 
-The end-to-end suite needs a running Odoo with demo data (Contacts, Sales, Purchase, Inventory, Invoicing)
+The end-to-end suite runs against Odoo 19 and Odoo 20. It needs a running Odoo with demo data (Contacts, Sales, Purchase, Inventory, Invoicing)
 and Playwright:
 
 ```bash

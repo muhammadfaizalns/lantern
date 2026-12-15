@@ -22,14 +22,14 @@
       const pct = /%$/.test(s);
       s = s.replace(/[%]/g, "");
       // currency symbols and unit words around the number
-      const m = /^([^\d\-+]*?)\s*([-+−]?\s*[\d][\d\s.,'’]*)\s*([^\d]*)$/.exec(s);
+      const m = /^([^\d\-+]*?)\s*([-+\u2212]?\s*[\d][\d\s.,'\u2019]*)\s*([^\d]*)$/.exec(s);
       if (!m) return null;
       const before = m[1].trim();
       const after = m[3].trim();
       if (before.length > 4 || after.length > 12) return null;
-      let num = m[2].replace(/[−]/g, "-").replace(/\s/g, "");
+      let num = m[2].replace(/\u2212/g, "-").replace(/\s/g, "");
       if (thousands) num = num.replace(new RegExp(escRe(thousands === " " ? " " : thousands), "g"), "");
-      num = num.replace(/['’]/g, "");
+      num = num.replace(/['\u2019]/g, "");
       if (decimal !== ".") num = num.replace(decimal, ".");
       if (!/^[-+]?\d+(\.\d+)?$/.test(num)) return null;
       let v = Number(num);

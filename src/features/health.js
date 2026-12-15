@@ -305,7 +305,7 @@
                         draw();
                       },
                     },
-                    NS.schema.display(fields[f], r[f]) || h("span", { class: "muted" }, "—"),
+                    NS.schema.display(fields[f], r[f]) || h("span", { class: "muted" }, "empty"),
                   ),
                 ),
               );

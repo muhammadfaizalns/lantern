@@ -30,7 +30,7 @@
       const sectionsBox = h(
         "div",
         { class: "grid2", style: { gap: "4px 10px" } },
-        NS.diff.SECTIONS.map((s) => {
+        NS.diff.sectionsFor(app.client.version).map((s) => {
           sectionChecks[s.id] = true;
           return NS.ui.checkbox(s.label, true, (v) => (sectionChecks[s.id] = v));
         }),
@@ -123,7 +123,7 @@
 
     function drawCompare(list) {
       clear(cmpBox);
-      const opts = [[LIVE, `This database now (${app.client.db})`], ...list.map((s) => [s.id, `${s.label} — ${NS.ui.fmtDate(s.takenAt)}`])];
+      const opts = [[LIVE, `This database now (${app.client.db})`], ...list.map((s) => [s.id, `${s.label}, ${NS.ui.fmtDate(s.takenAt)}`])];
       if (!state.a || !opts.some((o) => o[0] === state.a) || (state.a === LIVE && state.b === LIVE && list[0])) state.a = list[0] ? list[0].id : LIVE;
       if (!opts.some((o) => o[0] === state.b)) state.b = LIVE;
       cmpBox.append(
@@ -201,9 +201,9 @@
             "span",
             { class: "row nowrap grow" },
             h("span", { class: "grow" }, s.label),
-            removed.length ? badge(`−${removed.length}`, "bad", "Only in A") : null,
-            added.length ? badge(`+${added.length}`, "ok", "Only in B") : null,
-            changed.length ? badge(`~${changed.length}`, "warn", "Changed") : null,
+            removed.length ? badge(`${removed.length} only in A`, "bad") : null,
+            added.length ? badge(`${added.length} only in B`, "ok") : null,
+            changed.length ? badge(`${changed.length} changed`, "warn") : null,
             s.unavailableA && !s.unavailableB ? badge(`A: ${s.unavailableA}`, "neutral") : null,
             s.unavailableB && !s.unavailableA ? badge(`B: ${s.unavailableB}`, "neutral") : null,
             !n && !s.unavailableA && !s.unavailableB ? badge("same", "neutral") : null,
@@ -221,7 +221,7 @@
     }
 
     function fmt(v) {
-      if (v === undefined || v === null || v === false) return h("span", { class: "muted" }, "—");
+      if (v === undefined || v === null || v === false) return h("span", { class: "muted" }, "empty");
       if (Array.isArray(v)) return v.join(", ") || h("span", { class: "muted" }, "(none)");
       if (typeof v === "object") return JSON.stringify(v);
       return String(v);
