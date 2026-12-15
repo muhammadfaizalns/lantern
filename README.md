@@ -198,8 +198,8 @@ the results in the database.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and how to run the tests. Please report
 vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-Releases are built by CI: bump `version` in `manifest.json`, add a section to `CHANGELOG.md`, and push a
-matching tag (`v1.0.1`). The workflow tests, builds and publishes the Chrome and Firefox zips.
+Releases are automatic: bump `version` in `manifest.json`, add a section to `CHANGELOG.md` and merge into
+`main`. CI then tests, builds, tags and publishes the Chrome and Firefox zips.
 The repository's GitHub settings (branch protection, security features, merge rules) are kept in
 `tools/apply-repo-settings.sh`.
 
