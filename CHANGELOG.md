@@ -3,6 +3,16 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-15
+
+### Security
+- The panel can no longer be read by the page it runs on. Before, a page could set a test attribute and read
+  the panel, including stored snapshots of other databases. Only the end-to-end test build can open it now.
+- Removed an unused option of the panel's DOM helper that could insert raw HTML.
+
+### Added
+- Continuous integration and automated releases, Dependabot, issue forms, security policy and contributing guide.
+
 ## [1.0.0] - 2026-12-15
 
 First release.

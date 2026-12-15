@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lantern - Power Tools for Odoo",
   "short_name": "Lantern",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find and merge duplicates, bulk edit with undo, explain access rights, diff databases, import/export and an ORM console for Odoo 16-19+.",
   "author": "muhammadfaizalns",
   "icons": {
