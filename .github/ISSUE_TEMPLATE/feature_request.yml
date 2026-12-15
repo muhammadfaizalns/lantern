@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a tool or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to get done in Odoo, and what makes it hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: input
+    id: odoo
+    attributes:
+      label: Odoo version(s) you use

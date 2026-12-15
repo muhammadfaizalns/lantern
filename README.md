@@ -193,6 +193,14 @@ It drives every section of the panel in Chromium (duplicate merges with undo, bu
 explanations, snapshot diffs, an import with typos and undo, exports, Find and report conversion) and checks
 the results in the database.
 
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and how to run the tests. Please report
+vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+Releases are built by CI: bump `version` in `manifest.json`, add a section to `CHANGELOG.md`, and push a
+matching tag (`v1.0.1`). The workflow tests, builds and publishes the Chrome and Firefox zips.
+
 ## License
 
 [MIT](LICENSE) © muhammadfaizalns

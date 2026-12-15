@@ -14,7 +14,10 @@
   host.style.all = "initial";
   document.documentElement.append(host);
   // closed in normal use; e2e tests set data-lantern-test on <html> so Playwright can reach it
-  const shadow = host.attachShadow({ mode: document.documentElement.dataset.lanternTest === "1" ? "open" : "closed" });
+  // Closed, so the page can't read the panel (it shows snapshots of other databases too). Only the
+  // end-to-end test build, the one with host permissions, opens it, and only when the test asks.
+  const testBuild = !!(chrome.runtime.getManifest().host_permissions || []).length;
+  const shadow = host.attachShadow({ mode: testBuild && document.documentElement.dataset.lanternTest === "1" ? "open" : "closed" });
   const style = document.createElement("style");
   style.textContent = NS.css;
   shadow.append(style);

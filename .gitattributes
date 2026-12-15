@@ -1,0 +1,12 @@
+# Normalise line endings in the repository; keep LF in checkouts
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.xlsx binary
+
+# Collapse generated screenshots in pull request diffs
+docs/screenshots/** linguist-documentation
+store/** linguist-documentation

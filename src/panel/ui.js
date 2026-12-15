@@ -15,7 +15,6 @@
       if (k === "class") el.setAttribute("class", Array.isArray(v) ? v.filter(Boolean).join(" ") : v);
       else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
-      else if (k === "html") el.innerHTML = v;
       else if (k === "value" && "value" in el) el.value = v;
       else if (k === "checked" || k === "disabled" || k === "selected" || k === "readOnly" || k === "multiple") el[k] = !!v;
       else el.setAttribute(k, v === true ? "" : v);
