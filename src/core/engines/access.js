@@ -22,7 +22,12 @@
   /** Parse an Odoo access error message: model, record ids and operation. */
   function parseError(text) {
     const s = String(text || "");
-    const out = { model: null, ids: [], operation: null, rules: [] };
+    const out = { model: null, ids: [], operation: null, rules: [], userId: null, userName: null };
+    const um = /(?:Sorry,\s*)?([^\n,]+?)\s*\(id=(\d+)\)/.exec(s);
+    if (um) {
+      out.userId = Number(um[2]);
+      out.userName = um[1].replace(/^Sorry,?\s*/i, "").trim();
+    }
     const recs = [...s.matchAll(/\(([a-z0-9_]+(?:\.[a-z0-9_]+)+): ?(\d+)\)/gi)];
     if (recs.length) {
       out.model = recs[0][1];

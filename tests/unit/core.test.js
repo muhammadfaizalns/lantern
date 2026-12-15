@@ -250,6 +250,8 @@ If you really, really need access, perhaps you can win over your friendly admini
   assert.deepEqual(p.ids, [12, 13]);
   assert.equal(p.operation, "write");
   assert.deepEqual(p.rules, ["Personal Orders"]);
+  assert.equal(p.userId, 6);
+  assert.equal(p.userName, "Marc Demo");
   assert.equal(L.access.parseError("You are not allowed to access 'Contact' (res.partner) records.").model, "res.partner");
 });
 
