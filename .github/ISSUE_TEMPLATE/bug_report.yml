@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Lantern doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Contacts
+        2. Open Lantern → Data Health
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: odoo
+    attributes:
+      label: Odoo version and edition
+      placeholder: 18.0 Enterprise, Odoo Online
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131
+    validations:
+      required: true
+  - type: input
+    id: lantern
+    attributes:
+      label: Lantern version
+      placeholder: 1.0.0
+  - type: textarea
+    id: errors
+    attributes:
+      label: Error messages
+      description: Text of any error shown in the panel. Remove customer data before posting.
+      render: text

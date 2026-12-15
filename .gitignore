@@ -1,6 +1,42 @@
+# Build output and packages
 dist/
-node_modules/
+web-ext-artifacts/
 *.zip
-.DS_Store
-tests/e2e/out/
+*.crx
+*.xpi
+
+# Extension signing keys: never commit these
+*.pem
+*.key
+
+# Dependencies and tooling
+node_modules/
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+coverage/
+.nyc_output/
+
+# Test output (screenshots, downloads)
+tests/e2e/out/
+test-results/
+playwright-report/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
