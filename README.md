@@ -200,6 +200,8 @@ vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Changes a
 
 Releases are built by CI: bump `version` in `manifest.json`, add a section to `CHANGELOG.md`, and push a
 matching tag (`v1.0.1`). The workflow tests, builds and publishes the Chrome and Firefox zips.
+The repository's GitHub settings (branch protection, security features, merge rules) are kept in
+`tools/apply-repo-settings.sh`.
 
 ## License
 
