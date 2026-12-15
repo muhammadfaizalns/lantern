@@ -1,0 +1,9 @@
+{
+  "categories": ["web-development"],
+  "summary": {
+    "en-US": "Merge duplicates, bulk edit with undo, explain access rights, diff databases and import spreadsheets in Odoo."
+  },
+  "version": {
+    "license": "MIT"
+  }
+}

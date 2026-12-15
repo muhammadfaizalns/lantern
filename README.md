@@ -201,6 +201,8 @@ vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Changes a
 
 Releases are automatic: bump `version` in `manifest.json`, add a section to `CHANGELOG.md` and merge into
 `main`. CI then tests, builds, tags and publishes the Chrome and Firefox zips.
+Each new release is then submitted to the Chrome Web Store, Edge Add-ons and Firefox Add-ons;
+see [docs/store-publishing.md](docs/store-publishing.md) for the one time setup.
 The repository's GitHub settings (branch protection, security features, merge rules) are kept in
 `tools/apply-repo-settings.sh`.
 

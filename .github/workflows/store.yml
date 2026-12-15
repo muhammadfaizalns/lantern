@@ -1,0 +1,160 @@
+name: Stores
+
+# Uploads a release's zips to the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons.
+# Runs after each new release, and by hand from the Actions tab for any tag.
+# A store whose secrets are not set is skipped. Setup: docs/store-publishing.md
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v1.0.2
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stores-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  chrome:
+    name: Chrome Web Store
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+      ITEM_ID: ${{ vars.CWS_EXTENSION_ID }}
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ] || [ -z "$REFRESH_TOKEN" ] || [ -z "$PUBLISHER_ID" ] || [ -z "$ITEM_ID" ]; then
+            echo "::notice::Chrome Web Store is not set up, skipping. See docs/store-publishing.md"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download the release zip
+        if: steps.setup.outputs.ready == 'true'
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-chrome.zip' --output chrome.zip
+      - name: Upload and submit for review
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          token=$(curl -sS --fail-with-body https://oauth2.googleapis.com/token \
+            --data-urlencode "client_id=$CLIENT_ID" --data-urlencode "client_secret=$CLIENT_SECRET" \
+            --data-urlencode "refresh_token=$REFRESH_TOKEN" --data-urlencode "grant_type=refresh_token" | jq -r .access_token)
+          echo "::add-mask::$token"
+          api="https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER_ID/items/$ITEM_ID"
+          up=$(curl -sS --fail-with-body -H "Authorization: Bearer $token" -X POST -T chrome.zip \
+            "https://chromewebstore.googleapis.com/upload/v2/publishers/$PUBLISHER_ID/items/$ITEM_ID:upload")
+          echo "$up"
+          state=$(jq -r '.uploadState // empty' <<<"$up")
+          for _ in $(seq 1 30); do
+            [ "$state" = IN_PROGRESS ] || break
+            sleep 10
+            st=$(curl -sS --fail-with-body -H "Authorization: Bearer $token" "$api:fetchStatus")
+            state=$(jq -r '.lastAsyncUploadState // .uploadState // empty' <<<"$st")
+          done
+          if [ "$state" != SUCCEEDED ]; then echo "::error::Upload ended as ${state:-unknown}"; exit 1; fi
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" -X POST "$api:publish"
+          echo
+          echo "Submitted ${TAG} to the Chrome Web Store for review."
+
+  edge:
+    name: Microsoft Edge Add-ons
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      API_KEY: ${{ secrets.EDGE_API_KEY }}
+      PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$API_KEY" ] || [ -z "$PRODUCT_ID" ]; then
+            echo "::notice::Edge Add-ons is not set up, skipping. See docs/store-publishing.md"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download the release zip
+        if: steps.setup.outputs.ready == 'true'
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-chrome.zip' --output edge.zip
+      - name: Upload and submit for review
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          api="https://api.addons.microsoftedge.microsoft.com/v1/products/$PRODUCT_ID/submissions"
+          auth=(-H "Authorization: ApiKey $API_KEY" -H "X-ClientID: $CLIENT_ID")
+          wait_for() {
+            for _ in $(seq 1 60); do
+              r=$(curl -sS --fail-with-body "${auth[@]}" "$1")
+              s=$(jq -r .status <<<"$r")
+              [ "$s" = InProgress ] || { echo "$r"; [ "$s" = Succeeded ]; return; }
+              sleep 10
+            done
+            echo "::error::Timed out waiting for $1"; return 1
+          }
+          op=$(curl -sS --fail-with-body -D - -o /dev/null "${auth[@]}" -H "Content-Type: application/zip" \
+            -X POST --data-binary @edge.zip "$api/draft/package" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+          wait_for "$api/draft/package/operations/$op"
+          op=$(curl -sS --fail-with-body -D - -o /dev/null "${auth[@]}" -H "Content-Type: application/json" \
+            -X POST -d "{\"notes\":\"Lantern ${TAG#v}\"}" "$api" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}')
+          wait_for "$api/operations/$op"
+          echo "Submitted ${TAG} to Edge Add-ons for review."
+
+  firefox:
+    name: Firefox Add-ons
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+      WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::notice::Firefox Add-ons is not set up, skipping. See docs/store-publishing.md"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          node-version: 22
+      - name: Download the release zip
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-firefox.zip' --output firefox.zip
+          mkdir ext && unzip -q firefox.zip -d ext
+      - name: Submit for review
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          npx --yes web-ext@8.10.0 sign --channel listed --source-dir ext --artifacts-dir signed \
+            --amo-metadata store/amo-metadata.json --approval-timeout 0
+          echo "Submitted ${TAG} to Firefox Add-ons for review."

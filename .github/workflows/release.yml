@@ -2,7 +2,8 @@ name: Release
 
 # A release is published when main gets a version in manifest.json that has no release yet:
 # bump the version, add a CHANGELOG.md section, merge. Pushing a matching vX.Y.Z tag also works,
-# and the workflow can be started by hand from the Actions tab.
+# and the workflow can be started by hand from the Actions tab. Each new release then goes to the
+# browser stores through store.yml.
 on:
   push:
     branches: [main]
@@ -23,6 +24,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      published: ${{ steps.publish.outcome == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +63,17 @@ jobs:
           awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
           test -s notes.md || echo "Lantern $v" > notes.md
       - name: Publish
+        id: publish
         if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: gh release create "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Lantern ${TAG#v}" --notes-file notes.md
+
+  stores:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/store.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit
