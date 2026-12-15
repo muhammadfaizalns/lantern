@@ -8,7 +8,7 @@ echo "Applying settings to $REPO"
 
 # General: description, topics, features, merge rules
 gh api -X PATCH "repos/$REPO" --silent \
-  -f description="Power tools for Odoo 16-19 in one browser extension: merge duplicates, bulk edit with undo, explain access rights, diff databases, import/export spreadsheets." \
+  -f description="Power tools for Odoo 16 to 20 in one browser extension: merge duplicates, bulk edit with undo, explain access rights, diff databases, import/export spreadsheets." \
   -F has_issues=true -F has_wiki=false -F has_projects=false -F has_discussions=false \
   -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY \

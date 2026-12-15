@@ -300,7 +300,7 @@
             h(
               "div",
               { class: "stack", style: { gap: "4px" } },
-              problems.map((p) => callout(p.warn ? "warn" : "deny", h("span", h("strong", p.col.header), ": ", p.message, p.rows.length ? h("span", { class: "muted small" }, ` — rows ${p.rows.slice(0, 8).map((i) => i + S.headerRow + 2).join(", ")}${p.rows.length > 8 ? "…" : ""}`) : ""))),
+              problems.map((p) => callout(p.warn ? "warn" : "deny", h("span", h("strong", p.col.header), ": ", p.message, p.rows.length ? h("span", { class: "muted small" }, ` (rows ${p.rows.slice(0, 8).map((i) => i + S.headerRow + 2).join(", ")}${p.rows.length > 8 ? "…" : ""})`) : ""))),
               h("p", { class: "muted small" }, "These cells are left empty in the import. Fix them in the file and load it again to import them."),
             ),
           ),
@@ -599,7 +599,7 @@
         const fr = i + S.headerRow + 2;
         if (rows.has(fr)) data.push([...r, messages.filter((m) => m.fileRow === fr).map((m) => m.message).join("; ")]);
       });
-      NS.ui.download(await NS.xlsx.write([{ name: "Rows to fix", rows: data }]), `Rows to fix - ${S.fileName.replace(/\.\w+$/, "")}.xlsx`, NS.ui.XLSX_MIME);
+      NS.ui.download(await NS.xlsx.write([{ name: "Rows to fix", rows: data }]), `Rows to fix, ${S.fileName.replace(/\.\w+$/, "")}.xlsx`, NS.ui.XLSX_MIME);
     }
 
     /* ---------- template ---------- */
@@ -647,7 +647,7 @@
         ];
         if (lists.length) sheets.push({ name: "Lists", rows: listRows });
         const bytes = await NS.xlsx.write(sheets);
-        NS.ui.download(bytes, `Import template - ${S.model}.xlsx`, NS.ui.XLSX_MIME);
+        NS.ui.download(bytes, `Import template ${S.model}.xlsx`, NS.ui.XLSX_MIME);
       } catch (e) {
         app.error(e);
       }

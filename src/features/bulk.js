@@ -118,7 +118,7 @@
         Object.assign(op, newOp(v));
         drawOps();
       }, { filter: (x, n) => NS.schema.editable(fields, n) && NS.bulk.OPS_BY_TYPE[x.type], placeholder: "Field…" });
-      const opSel = f ? NS.ui.select((NS.bulk.OPS_BY_TYPE[f.type] || []).map((o) => [o, NS.bulk.OP_LABELS[o]]), op.op, (v) => ((op.op = v), (op.value = undefined), drawOps())) : NS.ui.select([["", "—"]], "", null, { disabled: true });
+      const opSel = f ? NS.ui.select((NS.bulk.OPS_BY_TYPE[f.type] || []).map((o) => [o, NS.bulk.OP_LABELS[o]]), op.op, (v) => ((op.op = v), (op.value = undefined), drawOps())) : NS.ui.select([["", "Pick a field first"]], "", null, { disabled: true });
       const valueEd = f ? valueEditor(op, f) : h("span");
       const extra = h("div", { class: "extra" });
       if (f && !["clear", "toggle", "add", "remove"].includes(op.op)) extra.append(NS.ui.checkbox("Only where empty", op.onlyEmpty, (v) => (op.onlyEmpty = v)));
@@ -144,7 +144,7 @@
         case "clear":
         case "toggle":
         case "trim":
-          return h("span", { class: "muted small", style: { alignSelf: "center" } }, "—");
+          return h("span", { class: "muted small", style: { alignSelf: "center" } }, "no value needed");
         case "case":
           op.value = op.value || "title";
           return NS.ui.select([["title", "Title Case"], ["upper", "UPPERCASE"], ["lower", "lowercase"], ["sentence", "Sentence case"]], op.value, set);
@@ -268,11 +268,11 @@
     function show(f, v, nm) {
       if (f.type === "many2many") {
         const ids = Array.isArray(v) && Array.isArray(v[0]) ? v[0][2] : [];
-        return ids.map((id) => (nm[f.relation] || {})[id] || `#${id}`).join(", ") || "—";
+        return ids.map((id) => (nm[f.relation] || {})[id] || `#${id}`).join(", ") || "empty";
       }
-      if (f.type === "many2one") return v ? (nm[f.relation] || {})[v] || `#${v}` : "—";
+      if (f.type === "many2one") return v ? (nm[f.relation] || {})[v] || `#${v}` : "empty";
       const s = NS.schema.display(f, v);
-      return s === "" ? "—" : s;
+      return s === "" ? "empty" : s;
     }
 
     async function drawPreview(plan, read, total, truncated) {

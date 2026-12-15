@@ -303,7 +303,7 @@
     app.store = NS.store.scoped(scope);
     app.journal = NS.journal.createJournal(app.store);
     foot.append(
-      h("span", { class: "db", title: `${location.origin} — database ${client.db}` }, `${client.db}`),
+      h("span", { class: "db", title: `${location.origin}, database ${client.db}` }, `${client.db}`),
       h("span", `Odoo ${client.session.server_version || client.version}`),
       h("span", { class: "grow" }),
       h("span", client.session.username || client.session.name || ""),

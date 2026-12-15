@@ -7,7 +7,7 @@
   const TOOLS = [
     { id: "health", icon: "health", title: "Data Health", text: "Find and merge duplicates, measure completeness, fix bad e-mails, phones and spacing." },
     { id: "bulk", icon: "bulk", title: "Bulk Edit", text: "Change any field on many records with a preview of every change, and undo." },
-    { id: "access", icon: "access", title: "Access Inspector", text: "Why can't a user see or edit a record? Rights, record rules and menus, explained." },
+    { id: "access", icon: "access", title: "Access Inspector", text: "Why can't a user see or edit a record? Access rights, rules and menus, explained." },
     { id: "diff", icon: "diff", title: "Database Diff", text: "Snapshot configuration and compare staging with production, or before/after an upgrade." },
     { id: "find", icon: "find", title: "Find", text: "Visual filters with live counts, and why a record is or isn't in your results." },
     { id: "data", icon: "data", title: "Import & Export", text: "Spreadsheets in and out with smart matching, dry runs, undo, and reports as Excel." },

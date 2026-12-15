@@ -29,6 +29,18 @@ async function combo(locator, text, pick = null) {
   await item.dispatchEvent("mousedown");
 }
 
+/** Pick a model by its exact technical name (Odoo 20 has several models labelled "...Product..."). */
+async function pickModel(p, model) {
+  const box = fieldBox(p, "Model");
+  const input = box.locator("input.combo-input").first();
+  await input.click();
+  await input.fill(model);
+  const esc = model.replace(/\./g, "\\.");
+  const item = box.locator(".combo-item", { has: p.page().locator(".combo-hint", { hasText: new RegExp(`^${esc}$`) }) }).first();
+  await item.waitFor({ timeout: 10000 });
+  await item.dispatchEvent("mousedown");
+}
+
 function fieldBox(p, label) {
   return p.locator("label.field", { has: p.page().locator(".field-label", { hasText: label }) }).first();
 }
@@ -37,6 +49,16 @@ async function confirmModal(p, label) {
   const btn = p.locator(".modal .actions button", { hasText: label });
   await btn.waitFor({ timeout: 10000 });
   await btn.click();
+}
+
+/** Odoo 20 replaced set_param with typed setters. */
+async function setParam(rpc, key, value) {
+  try {
+    return await rpc.call("ir.config_parameter", "set_param", [key, value]);
+  } catch (e) {
+    if (!/does not exist/.test(e.message)) throw e;
+    return rpc.call("ir.config_parameter", "set_str", [key, value || ""]);
+  }
 }
 
 async function cleanup(rpc) {
@@ -49,7 +71,7 @@ async function cleanup(rpc) {
   await del("res.partner", [["name", "ilike", "lantern"]]);
   await del("product.template", [["name", "ilike", "lantern"], ["name", "ilike", "widget"]]);
   await del("res.partner.category", [["name", "ilike", "lanterntag"]]);
-  await rpc.call("ir.config_parameter", "set_param", ["lantern.e2e", false]).catch(() => {});
+  await setParam(rpc, "lantern.e2e", false).catch(() => {});
 }
 
 async function main() {
@@ -127,7 +149,7 @@ async function main() {
     const [line] = await rpc.call("sale.order.line", "search_read", [[["order_id", "=", so]]], { fields: ["product_id"] });
 
     await nav(page, "Data Health");
-    await combo(fieldBox(p, "Model"), "product.template", "Product");
+    await pickModel(p, "product.template");
     await p.locator("button", { hasText: "Find duplicates" }).waitFor();
     await p.locator("button", { hasText: "Find duplicates" }).click();
     const cl = p.locator(".cluster-head", { hasText: "Lantern" }).first();
@@ -224,7 +246,7 @@ async function main() {
     await nav(page, "Database Diff");
     await p.locator("button", { hasText: "Take snapshot" }).click();
     await page.locator("lantern-panel .toast", { hasText: "saved" }).waitFor({ timeout: 120000 });
-    await rpc.call("ir.config_parameter", "set_param", ["lantern.e2e", "changed"]);
+    await setParam(rpc, "lantern.e2e", "changed");
     await p.locator("button.btn", { hasText: /^Compare$/ }).click();
     await p.locator(".stat .l", { hasText: "only in B" }).waitFor({ timeout: 120000 });
     await p.locator("input[placeholder^='Filter (record']").fill("lantern.e2e");
@@ -296,6 +318,7 @@ async function main() {
     assert(/country_id/.test(d), `domain has the condition: ${d}`);
     await combo(p.locator("h4", { hasText: "Why is a record" }).locator("xpath=following-sibling::div[1]"), "Azure", "Azure Interior");
     await p.locator(".callout", { hasText: /in the results/ }).first().waitFor({ timeout: 15000 });
+    await p.locator("h4", { hasText: /Domain\s*·\s*\d[\d,]* records/ }).waitFor({ timeout: 15000 });
     await shot(page, "70-find");
   });
 

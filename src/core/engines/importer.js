@@ -402,9 +402,24 @@
 
   /** Run Odoo's importer on a CSV text. dryrun=true rolls everything back. */
   async function execute(client, model, { fields, columns, csvText, dryrun = true, limit = 0, skip = 0, context = {}, setEmpty = [], skipRecords = [] }) {
-    // base_import keeps `file` in a non-attachment binary column, which stores exactly what it is
-    // given: send the CSV text itself (base64 would be read back as base64).
-    const wid = await client.create("base_import.import", { res_model: model, file: csvText, file_name: "lantern.csv", file_type: "text/csv" }, { context });
+    // base_import keeps `file` in a non-attachment binary column. Up to Odoo 19 that column stores
+    // exactly what it is given (so it needs the CSV text itself); Odoo 20 only accepts base64 and
+    // decodes it. Start with what the version expects and switch if Odoo refuses.
+    const asBase64 = () => {
+      const bytes = new TextEncoder().encode(csvText);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    };
+    const upload = (file) => client.create("base_import.import", { res_model: model, file, file_name: "lantern.csv", file_type: "text/csv" }, { context });
+    const b64First = client.version >= 20;
+    let wid;
+    try {
+      wid = await upload(b64First ? asBase64() : csvText);
+    } catch (e) {
+      if (!/base64/i.test(e.message)) throw e;
+      wid = await upload(b64First ? csvText : asBase64());
+    }
     const id = Array.isArray(wid) ? wid[0] : wid;
     const options = {
       has_headers: true,

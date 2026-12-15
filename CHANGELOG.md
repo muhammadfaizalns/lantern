@@ -3,7 +3,21 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.1] - 2026-12-15
+## [1.0.2] 2026-12-15
+
+### Added
+- Odoo 20 support, tested end to end on Odoo 20.0:
+  - Access Inspector explains Odoo 20's unified access rules (permissions and restrictions), including
+    rules that depend on access to a linked record.
+  - Database Diff snapshots Odoo 20 access rules and only offers the sections a database has.
+  - Imports, grouped totals and the console follow Odoo 20's API.
+
+### Changed
+- Empty values and unset options are labelled in words.
+- Model search lists the exact technical name first.
+- The product name reads "Lantern: Power Tools for Odoo".
+
+## [1.0.1] 2026-12-15
 
 ### Security
 - The panel can no longer be read by the page it runs on. Before, a page could set a test attribute and read
@@ -13,7 +27,7 @@ All notable changes to this project are listed here. The format follows
 ### Added
 - Continuous integration and automated releases, Dependabot, issue forms, security policy and contributing guide.
 
-## [1.0.0] - 2026-12-15
+## [1.0.0] 2026-12-15
 
 First release.
 

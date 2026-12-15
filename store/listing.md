@@ -3,7 +3,7 @@
 Text for the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons.
 
 ## Name
-Lantern – Power Tools for Odoo
+Lantern: Power Tools for Odoo
 
 ## Summary (132 characters max)
 Merge duplicates, bulk edit with undo, explain access rights, diff databases and import spreadsheets in Odoo.
@@ -48,7 +48,7 @@ FIND AND ORM CONSOLE
 
 PRIVATE BY DESIGN
 Lantern uses your existing Odoo session and only talks to your Odoo server. No account, no server, no tracking.
-It works on Odoo 16 to 19, Community and Enterprise, self-hosted, Odoo.sh and Odoo Online.
+It works on Odoo 16 to 20, Community and Enterprise, self-hosted, Odoo.sh and Odoo Online.
 
 Odoo is a trademark of Odoo S.A. Lantern is an independent project and is not affiliated with or endorsed by Odoo S.A.
 

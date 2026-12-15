@@ -219,7 +219,7 @@
       }
       if (type === "selection") {
         if (["in", "not in"].includes(leaf.op)) return multiSelect(leaf, f.selection, changed);
-        return NS.ui.select([["", "—"], ...f.selection], leaf.value, (v) => ((leaf.value = v), changed()));
+        return NS.ui.select([["", "Choose…"], ...f.selection], leaf.value, (v) => ((leaf.value = v), changed()));
       }
       if (f && f.relation && ["in", "not in", "=", "!=", "child_of"].includes(leaf.op) && !String(leaf.path).includes(".")) {
         const ids = Array.isArray(leaf.value) ? leaf.value : leaf.value ? [leaf.value] : [];
@@ -424,12 +424,12 @@
             return { l, ok, value: rec && head in rec ? NS.schema.display(state.fields[head], rec[head]) : "" };
           });
           clear(out);
-          if (!exists) return out.append(callout("deny", "This record doesn't exist or you can't access it (record rules)."));
+          if (!exists) return out.append(callout("deny", "This record doesn't exist or your access rules hide it."));
           out.append(callout(inAll ? "ok" : "deny", inAll ? "It's in the results." : "It's not in the results."));
           if (!activeOk) out.append(callout("warn", "It's archived: Odoo hides archived records unless you search for them."));
           for (const r of rows) {
             const f = state.fields[String(r.l.path).split(".")[0]];
-            out.append(callout(r.ok === null ? "warn" : r.ok ? "ok" : "deny", h("span", D.describeLeaf([r.l.path, r.l.op, r.l.value], f ? f.string : r.l.path, f && f.selection), h("span", { class: "muted small" }, r.value !== "" ? `  — value: ${r.value || "empty"}` : ""))));
+            out.append(callout(r.ok === null ? "warn" : r.ok ? "ok" : "deny", h("span", D.describeLeaf([r.l.path, r.l.op, r.l.value], f ? f.string : r.l.path, f && f.selection), h("span", { class: "muted small" }, r.value !== "" ? ` (value: ${r.value || "empty"})` : ""))));
           }
           if (!leaves.length) out.append(h("p", { class: "muted small" }, "No condition yet."));
         } catch (e) {

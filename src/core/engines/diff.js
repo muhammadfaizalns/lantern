@@ -32,8 +32,11 @@
     { id: "companies", label: "Companies", model: "res.company", fields: ["name", "currency_id", "country_id", "parent_id", "vat", "email"], key: (r) => r.name, title: (r) => r.name, noXmlidKey: true },
     { id: "users", label: "Internal users", model: "res.users", domain: [["share", "=", false]], context: { active_test: false }, fields: ["login", "name", "active", "company_id", "company_ids", "@groups"], key: (r) => r.login, title: (r) => `${r.name} (${r.login})`, noXmlidKey: true },
     { id: "groups", label: "Groups", model: "res.groups", fields: ["name", "full_name", "@implied", "share", "comment"], title: (r) => r.full_name || r.name },
-    { id: "access", label: "Access rights", model: "ir.model.access", context: { active_test: false }, fields: ["name", "model_id", "group_id", "perm_read", "perm_write", "perm_create", "perm_unlink", "active"], key: (r) => `${r.model_id}|${r.group_id || "everyone"}|${r.name}`, title: (r) => `${r.name} — ${r.model_id} / ${r.group_id || "Everyone"}` },
-    { id: "rules", label: "Record rules", model: "ir.rule", context: { active_test: false }, fields: ["name", "model_id", "groups", "domain_force", "perm_read", "perm_write", "perm_create", "perm_unlink", "active"], key: (r) => `${r.model_id}|${r.name}`, title: (r) => `${r.name} (${r.model_id})`, long: ["domain_force"] },
+    { id: "access", label: "Access rights", until: 19, model: "ir.model.access", context: { active_test: false }, fields: ["name", "model_id", "group_id", "perm_read", "perm_write", "perm_create", "perm_unlink", "active"], key: (r) => `${r.model_id}|${r.group_id || "everyone"}|${r.name}`, title: (r) => `${r.name}: ${r.model_id} / ${r.group_id || "Everyone"}` },
+    { id: "rules", label: "Record rules", until: 19, model: "ir.rule", context: { active_test: false }, fields: ["name", "model_id", "groups", "domain_force", "perm_read", "perm_write", "perm_create", "perm_unlink", "active"], key: (r) => `${r.model_id}|${r.name}`, title: (r) => `${r.name} (${r.model_id})`, long: ["domain_force"] },
+    // Odoo 20 merged access rights and record rules into ir.access: an optional group (a permission)
+    // or none (a restriction), the operations it covers (subset of "crud") and an optional domain.
+    { id: "accesses", label: "Access rules", since: 20, model: "ir.access", context: { active_test: false }, fields: ["name", "model_id", "group_id", "operation", "domain", "active"], key: (r) => `${r.model_id}|${r.group_id || "restriction"}|${r.name}`, title: (r) => `${r.name}: ${r.model_id} / ${r.group_id || "Restriction for everyone"}` },
     { id: "custom_models", label: "Custom models", model: "ir.model", domain: [["state", "=", "manual"]], fields: ["model", "name", "transient"], key: (r) => r.model, title: (r) => `${r.name} (${r.model})`, noXmlid: true },
     { id: "custom_fields", label: "Custom fields", model: "ir.model.fields", domain: [["state", "=", "manual"]], fields: ["model", "name", "field_description", "ttype", "relation", "required", "readonly", "store", "index", "copied", "compute", "depends", "related", "selection_ids"], key: (r) => `${r.model}.${r.name}`, title: (r) => `${r.field_description} (${r.model}.${r.name})`, long: ["compute"], noXmlid: true },
     { id: "views", label: "Views", model: "ir.ui.view", context: { active_test: false }, fields: ["name", "model", "type", "inherit_id", "mode", "priority", "active", "arch_db", "key"], key: (r) => (r.key ? `key:${r.key}` : `${r.model}|${r.type}|${r.name}`), title: (r) => `${r.name} (${r.model || r.type})`, long: ["arch_db"] },
@@ -61,7 +64,12 @@
    * Take a snapshot. Unavailable sections (module not installed, no access) are recorded with
    * their reason instead of failing the whole snapshot.
    */
-  async function take(client, { sections = SECTIONS.map((s) => s.id), label = "", onProgress = null, signal = null } = {}) {
+  /** Sections that exist on this Odoo version. */
+  function sectionsFor(version) {
+    return SECTIONS.filter((s) => !version || ((!s.since || version >= s.since) && (!s.until || version <= s.until)));
+  }
+
+  async function take(client, { sections = sectionsFor(client.version).map((s) => s.id), label = "", onProgress = null, signal = null } = {}) {
     const snap = {
       format: "lantern-snapshot/1",
       label: label || `${client.db}`,
@@ -86,7 +94,7 @@
       }
       return cache;
     }
-    const wanted = SECTIONS.filter((s) => sections.includes(s.id));
+    const wanted = sectionsFor(client.version).filter((s) => sections.includes(s.id));
     let i = 0;
     for (const sec of wanted) {
       if (signal && signal.aborted) throw Object.assign(new Error("Stopped"), { aborted: true });
@@ -284,6 +292,6 @@
     return [{ name: "Summary", rows: summary, widths: [28, 12, 12, 10, 10, 30] }, ...sheets];
   }
 
-  NS.diff = { SECTIONS, take, compare, lineDiff, toSheets, fingerprint };
+  NS.diff = { SECTIONS, sectionsFor, take, compare, lineDiff, toSheets, fingerprint };
   if (typeof module !== "undefined") module.exports = NS.diff;
 })();

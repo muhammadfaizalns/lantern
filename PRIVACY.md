@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Lantern – Power Tools for Odoo. Last updated: December 2026.*
+*Lantern: Power Tools for Odoo. Last updated: December 2026.*
 
 Lantern does not collect, sell or share any data.
 

@@ -350,3 +350,20 @@ test("xlsx write then read keeps types", async () => {
   assert.deepEqual(wb.sheets[0].rows[1], ["Acme", 12.5, "2026-03-01", true]);
   assert.deepEqual(wb.sheets[0].rows[2], ["Ünïcode <&>", -3, null, false]);
 });
+
+test("access error parsing, Odoo 20 wording", () => {
+  const msg = "Uh-oh! Looks like you have stumbled upon some top-secret records.\n\nSorry, Lantern Salesman (id=7) doesn't have 'write' access to:\n- Sales Order, S00040 (sale.order: 40)\n\nBlame the following accesses:\n- Personal Orders\n- Sales Order multi-company\n\nIf you really, really need access, perhaps you can win over your friendly administrator with a batch of freshly baked cookies.";
+  const p = L.access.parseError(msg);
+  assert.equal(p.model, "sale.order");
+  assert.deepEqual(p.ids, [40]);
+  assert.equal(p.operation, "write");
+  assert.equal(p.userId, 7);
+  assert.deepEqual(p.rules, ["Personal Orders", "Sales Order multi-company"]);
+});
+
+test("diff sections follow the Odoo version", () => {
+  const ids = (v) => L.diff.sectionsFor(v).map((s) => s.id);
+  assert.ok(ids(19).includes("rules") && ids(19).includes("access") && !ids(19).includes("accesses"));
+  assert.ok(ids(20).includes("accesses") && !ids(20).includes("rules") && !ids(20).includes("access"));
+  assert.equal(ids(undefined).length, L.diff.SECTIONS.length);
+});
