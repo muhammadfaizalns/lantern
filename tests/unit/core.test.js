@@ -111,6 +111,17 @@ test("dedupe clusters typos and shared identifiers, not colleagues", () => {
   assert.ok(!clusters.some((c) => c.ids.includes(6) && c.ids.includes(7)), "colleagues sharing a mailbox must not merge");
 });
 
+test("dedupe matches national and international phone formats", () => {
+  const recs = [
+    { id: 1, name: "Harbour Supplies", phone: "+61 2 9999 0000" },
+    { id: 2, name: "Harbour Suplies", phone: "(02) 9999 0000" },
+  ];
+  const keys = L.dedupe.suggestKeys({ name: { type: "char" }, phone: { type: "char" } });
+  const { clusters } = L.dedupe.find(recs, keys, { threshold: 0.7 });
+  assert.equal(clusters.length, 1);
+  assert.ok(clusters[0].reasons.includes("Same phone number"));
+});
+
 test("dedupe exclude callback and big strong blocks", () => {
   const recs = Array.from({ length: 400 }, (_, i) => ({ id: i + 1, name: `Person ${i}`, email: "same@x.org" }));
   const keys = [{ field: "name", kind: "name" }, { field: "email", kind: "email" }];

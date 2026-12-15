@@ -66,6 +66,7 @@ async function launch() {
 
 /** Open (or toggle) Lantern on the current page through the service worker. */
 async function openPanel(page, sw) {
+  lastSw = sw;
   await page.evaluate(() => (document.documentElement.dataset.lanternTest = "1"));
   await sw.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -79,7 +80,11 @@ function panel(page) {
   return page.locator("lantern-panel .panel");
 }
 
+let lastSw = null;
+
 async function nav(page, label) {
+  // A full page load removes the panel (the extension only runs where it was opened): open it again.
+  if (lastSw && !(await page.locator("lantern-panel .panel").isVisible().catch(() => false))) await openPanel(page, lastSw);
   await panel(page).locator(`.rail-btn[aria-label="${label}"]`).click();
   await panel(page).locator(".top h2", { hasText: label }).waitFor();
 }

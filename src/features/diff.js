@@ -41,7 +41,10 @@
         try {
           const snap = await NS.diff.take(app.client, { sections, label: label.value, onProgress: (d, t, txt) => prog.set(d, t, txt) });
           prog.hide();
-          await save(snap);
+          const id = await save(snap);
+          // the natural next step: compare what just got recorded with the database as it changes
+          state.a = id;
+          state.b = LIVE;
           app.toast(`Snapshot "${snap.label}" saved.`);
           drawSnaps();
         } catch (e) {
@@ -121,7 +124,7 @@
     function drawCompare(list) {
       clear(cmpBox);
       const opts = [[LIVE, `This database now (${app.client.db})`], ...list.map((s) => [s.id, `${s.label} — ${NS.ui.fmtDate(s.takenAt)}`])];
-      if (!state.a || !opts.some((o) => o[0] === state.a)) state.a = list[0] ? list[0].id : LIVE;
+      if (!state.a || !opts.some((o) => o[0] === state.a) || (state.a === LIVE && state.b === LIVE && list[0])) state.a = list[0] ? list[0].id : LIVE;
       if (!opts.some((o) => o[0] === state.b)) state.b = LIVE;
       cmpBox.append(
         NS.ui.card(

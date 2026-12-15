@@ -171,7 +171,12 @@
           }
       }
     }
-    const samePhone = (x, y) => x.length >= 7 && y.length >= 7 && (x.endsWith(y) || y.endsWith(x));
+    // National numbers carry a trunk "0" that the international form drops: (02) 9999 0000 = +61 2 9999 0000.
+    const samePhone = (x, y) => {
+      x = x.replace(/^0+/, "");
+      y = y.replace(/^0+/, "");
+      return x.length >= 7 && y.length >= 7 && (x.endsWith(y) || y.endsWith(x));
+    };
     for (const p of phoneA) {
       if ([...phoneB].some((q) => samePhone(p, q))) {
         miss *= 1 - 0.8;
@@ -320,8 +325,29 @@
   /* ---------------- merging (RPC) ---------------- */
 
   /** Count references to each record of `ids`, per (model, field). */
+  /**
+   * Links that make up a record rather than use it: a product's own variants and attribute lines.
+   * Moving them to another record breaks Odoo's constraints and isn't what merging means.
+   */
+  const STRUCTURAL = {
+    "product.template": ["product.product.product_tmpl_id", "product.template.attribute.line.product_tmpl_id", "product.template.attribute.value.product_tmpl_id", "product.template.attribute.exclusion.product_tmpl_id"],
+    "product.product": ["product.template.attribute.exclusion.product_id", "product.value.product_id"],
+  };
+  async function usageRefs(client, schemaApi, model) {
+    const skip = STRUCTURAL[model] || [];
+    const refs = (await schemaApi.references(model)).filter((r) => !skip.includes(`${r.model}.${r.name}`));
+    // Reports backed by SQL views (sale.report...) repeat links that live elsewhere and can't be
+    // written: keep only models the user can edit.
+    const models = [...new Set(refs.map((r) => r.model))];
+    const writable = new Set();
+    await NS.pool(models, 6, async (m) => {
+      if (await client.canDo(m, "write")) writable.add(m);
+    });
+    return refs.filter((r) => writable.has(r.model));
+  }
+
   async function referenceCounts(client, schemaApi, model, ids) {
-    const refs = await schemaApi.references(model);
+    const refs = await usageRefs(client, schemaApi, model);
     const perRecord = Object.fromEntries(ids.map((id) => [id, 0]));
     const perField = [];
     await NS.pool(refs, 4, async (ref) => {
@@ -373,7 +399,7 @@
       await client.write(model, [keepId], values);
       ops.push({ type: "write", model, fields: pick(fields, names), changes: [{ id: keepId, before: b, after: values }] });
     }
-    let refs = await schemaApi.references(model);
+    const refs = await usageRefs(client, schemaApi, model);
     // product.template: also merge the variants (references usually point to product.product)
     const extra = [];
     if (model === "product.template") {
@@ -382,7 +408,7 @@
       if (keepVariants.length === 1) {
         const map = {};
         for (const t of tmpls) if (t.id !== keepId && t.product_variant_ids.length === 1) map[t.product_variant_ids[0]] = keepVariants[0];
-        const vrefs = await schemaApi.references("product.product");
+        const vrefs = await usageRefs(client, schemaApi, "product.product");
         extra.push({ model: "product.product", map, refs: vrefs });
       } else errors.push({ message: "The product you keep has several variants: references to variants were not moved." });
     }
@@ -457,14 +483,16 @@
       }
     }
     if (fields.active) {
-      if (!errors.some((e) => e.id)) {
-        try {
-          await client.write(model, dupIds, { active: false });
-          ops.push({ type: "archive", model, ids: dupIds });
-        } catch (e) {
-          errors.push({ model, message: `Couldn't archive the duplicates: ${e.message}` });
-        }
-      } else errors.push({ model, message: "Some references couldn't be moved, so the duplicates were left active. Fix those and merge again." });
+      // Archive even when a few references refused to move (a locked or invalid record on the
+      // other side): the duplicates stay readable for those, and undo brings everything back.
+      try {
+        await client.write(model, dupIds, { active: false });
+        ops.push({ type: "archive", model, ids: dupIds });
+        const stuck = errors.filter((e) => e.id).length;
+        if (stuck) errors.push({ model, message: `${stuck} reference${stuck === 1 ? "" : "s"} couldn't be moved and still point to the archived duplicate${dupIds.length === 1 ? "" : "s"}.`, warning: true });
+      } catch (e) {
+        errors.push({ model, message: `Couldn't archive the duplicates: ${e.message}` });
+      }
     } else errors.push({ model, message: "This model can't be archived: the duplicates were left in place (their references now point to the record you kept)." });
     return { ops, errors };
   }

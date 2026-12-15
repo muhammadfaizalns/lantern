@@ -159,7 +159,7 @@
       const missingRequired = Object.keys(S.fields).filter((n) => S.fields[n].required && !S.fields[n].default && !["id", "create_uid", "write_uid", "create_date", "write_date", "company_id", "currency_id", "active"].includes(n) && !mapped.some((m) => m.field.split("/")[0] === n));
       box.append(
         h("p", h("strong", S.fileName), h("span", { class: "muted" }, ` · ${S.rows.length.toLocaleString()} rows · ${S.headers.length} columns`)),
-        sheetSel,
+        sheetSel || "",
         NS.ui.table(
           [
             { label: "Column", render: (m) => h("div", h("div", { style: { fontWeight: 600 } }, m.header || h("span", { class: "muted" }, "(no header)")), h("div", { class: "muted small mono", style: { maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, S.rows.slice(0, 3).map((r) => r[m.col]).filter((x) => x !== null && x !== "").join(" · "))) },

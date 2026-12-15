@@ -374,13 +374,18 @@
             ? await app.journal.add({ kind: "merge", title: `Merged ${dupIds.length} ${state.model} into ${keepRec.display_name}`, model: state.model, ops: res.ops, errors: res.errors, count: dupIds.length + 1, irreversible: isPartner })
             : null;
           prog.hide();
+          const merged = isPartner || res.ops.some((o) => o.type === "archive");
           if (res.errors.length) {
-            body.append(callout("warn", h("div", h("strong", `Done with ${NS.plural(res.errors.length, "problem")}:`), res.errors.slice(0, 8).map((e) => h("div", { class: "small" }, `${e.model || ""}${e.id ? ` #${e.id}` : ""}: ${e.message}`)))));
+            const head = merged ? `Merged, with ${NS.plural(res.errors.length, "note")}:` : `The merge stopped with ${NS.plural(res.errors.length, "problem")}:`;
+            body.append(callout(merged ? "warn" : "deny", h("div", h("strong", head), res.errors.slice(0, 8).map((e) => h("div", { class: "small" }, `${e.model || ""}${e.id ? ` #${e.id}` : ""}: ${e.message}`)))));
+            if (merged) c.done = true;
           } else {
             c.done = true;
             redraw();
           }
-          app.toast(`Merged into ${keepRec.display_name}.`, entry && !isPartner ? { action: { label: "Undo", fn: () => app.go("journal", { focus: entry.id }) } } : {});
+          const undo = entry && !isPartner ? { action: { label: "Undo", fn: () => app.go("journal", { focus: entry.id }) } } : {};
+          if (merged) app.toast(`Merged into ${keepRec.display_name}.`, undo);
+          else app.toast("The merge didn't finish: see the problems listed.", { kind: "bad", ...undo });
         } catch (e) {
           prog.hide();
           body.append(callout("deny", e.message));

@@ -207,7 +207,7 @@
     /** True when the current user may run `operation` on `model` (ACL only). */
     async function canDo(model, operation) {
       try {
-        if (client.version >= 18) return await call(model, "has_access", [operation]);
+        if (client.version >= 18) return await call(model, "has_access", [[], operation]);
         return await call(model, "check_access_rights", [operation], { raise_exception: false });
       } catch {
         try {

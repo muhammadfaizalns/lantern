@@ -107,6 +107,7 @@
     const hint = h("div", { class: "muted small" });
     const suggest = h("div", { class: "row", style: { gap: "4px", minHeight: "0" } });
     const out = h("div");
+    let histEl;
     const examples = NS.ui.select([["", "Examples…"], ...EXAMPLES.map((e) => [e, e.length > 60 ? e.slice(0, 57) + "…" : e])], "", (v) => v && ((editor.value = v), (S.text = v), editor.focus()), { style: { width: "auto", maxWidth: "190px" } });
     el.append(
       editor,
@@ -308,7 +309,6 @@ print(result)
 `;
     }
 
-    let histEl;
     function historyBox() {
       histEl = h("div");
       drawHistory();

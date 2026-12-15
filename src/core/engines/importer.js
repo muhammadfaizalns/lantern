@@ -348,8 +348,27 @@
       const ids = await client.search(relation, [["id", "in", numeric.map(Number)]], { context: ctx }).catch(() => []);
       for (const v of numeric) if (ids.includes(Number(v))) out.set(v, { status: "ok", id: Number(v), how: "Database ID" });
     }
-    // fuzzy suggestions for the rest
-    await NS.pool(remaining(), 4, async (v) => {
+    // fuzzy suggestions for the rest. Small tables (countries, tags, units, categories...) are
+    // loaded once and compared in full, so transposed letters ("Frnace") still match; name_search
+    // only finds substrings and is the fallback for big tables.
+    const left = remaining();
+    if (!left.length) return out;
+    const total = nameField ? await client.searchCount(relation, domain, { context: ctx }).catch(() => Infinity) : Infinity;
+    if (total <= 3000) {
+      const all = await client.searchRead(relation, domain, [nameField], { context: ctx, limit: 3000 }).catch(() => null);
+      if (all) {
+        const normed = all.map((r) => ({ id: r.id, name: r[nameField], n: T().norm(r[nameField]) }));
+        for (const v of left) {
+          const nv = T().norm(v);
+          const cands = normed.map((r) => ({ id: r.id, name: r.name, score: T().nameSimilarity(nv, r.n) })).sort((a, b) => b.score - a.score);
+          const top = cands.filter((c) => c.score >= 0.75).slice(0, 5);
+          if (top.length) out.set(v, { status: "close", candidates: top });
+          else out.set(v, { status: "missing", candidates: cands.slice(0, 3).filter((c) => c.score >= 0.5) });
+        }
+        return out;
+      }
+    }
+    await NS.pool(left, 4, async (v) => {
       const probe = T().norm(v).split(" ").sort((a, b) => b.length - a.length)[0] || v;
       let cands = [];
       try {
@@ -383,11 +402,9 @@
 
   /** Run Odoo's importer on a CSV text. dryrun=true rolls everything back. */
   async function execute(client, model, { fields, columns, csvText, dryrun = true, limit = 0, skip = 0, context = {}, setEmpty = [], skipRecords = [] }) {
-    const bytes = new TextEncoder().encode(csvText);
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    const b64 = btoa(bin);
-    const wid = await client.create("base_import.import", { res_model: model, file: b64, file_name: "lantern.csv", file_type: "text/csv" }, { context });
+    // base_import keeps `file` in a non-attachment binary column, which stores exactly what it is
+    // given: send the CSV text itself (base64 would be read back as base64).
+    const wid = await client.create("base_import.import", { res_model: model, file: csvText, file_name: "lantern.csv", file_type: "text/csv" }, { context });
     const id = Array.isArray(wid) ? wid[0] : wid;
     const options = {
       has_headers: true,
@@ -400,7 +417,7 @@
       float_decimal_separator: ".",
       advanced: true,
       keep_matches: false,
-      limit: limit || 0,
+      limit: limit || 1000000000, // Odoo slices rows[:limit]: 0 would import nothing
       skip: skip || 0,
       import_set_empty_fields: setEmpty,
       import_skip_records: skipRecords,
